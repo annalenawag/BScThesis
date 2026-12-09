@@ -63,7 +63,7 @@ Decoy and real runs save their models to different folders, but their tables and
 
 | | Settings |
 |---|---|
-| **Grid** (9 models) | λ = 2, 3, 4 combined with ε = 0.33, 1, 3 |
+| **Grid** (9 models) | λ = 1, 2, 3, 4 combined with ε = 0.33, 1, 3 |
 | **Main setting** | λ = 2, ε = 1 (part of the grid) |
 | **Beta check** (2 models) | At the main setting: Uniform Beta(1, 1) within and between, and Strong Beta(8, 1) within and Beta(1, 8) between |
 | **Edge priors** (all other models) | Weak: Beta(3, 1) within blocks, Beta(1, 3) between blocks |
@@ -79,35 +79,39 @@ Files in `output/`:
 
 | File | Content |
 |---|---|
-| `convergence.csv` | Largest R-hat and difference between the chains in mean number of clusters per model |
+| `descriptives.csv` | Mean, SD nb of missing values, nb of responses per answer category
+| `convergence.csv` | Prior settings and Largest R-hat per model
 | `Main_summary.csv` | Main setting: most likely number of clusters, its probability, probability of three clusters, Bayes factor and ARI with Hoorelbeke et al. (2021) |
 | `Main_allocations.csv` | Main setting: cluster allocation of each symptom, next to Hoorelbeke et al. (2021) |
 | `PriorSens_summary.csv` | Means, modes, Bayes factors and adjusted Rand index (ARI) per model |
 | `PriorSens_PosteriorDist.csv` | Prior and posterior probability distribution for blocks and clusters |
-| `PriorSens_range.csv` | Lowest and highest mean and mode across the 9 grid models |
+| `PriorSens_range.csv` | Lowest and highest posterior mean and mode across the 9 grid models |
 | `PriorSens_allocations.csv` | Symptoms cluster allocation per model |
 | `PriorSens_coclustering.rds` | Co-clustering matrices of all models |
 | `BetaCheck_summary.csv` | Mean and mode of the number of clusters, probability of three clusters, Bayes factors and ARI with the Weak prior per Beta setting |
 | `BetaCheck_allocations.csv` | Symptoms cluster allocation per Beta setting |
+| `session_info.txt` | R and package versions
 
 Files in `figures/`:
 
-| Folder | Figure | Content |
-|---|---|---|
-| 0 | Co-clustering probabilities at the main setting |
-| 0b | Prior and posterior probability of the number of clusters at the main setting |
-| 1 | Posterior mean number of clusters |
-| 2 | Distributions (prior and posterior) of the number of clusters |
-| 3 | Cluster allocations of individual symptoms |
-| 4 | Co-clustering probabilities of the 9 grid models |
-| 5 | Posterior mean number of blocks vs clusters |
-| 6 | Mean number of empty blocks (blocks minus clusters) |
+| Figure | Content |
+|---|---|
+| 1 | Co-clustering probabilities at the main setting |
+| 2 | Edge evidence at the main setting (BF threshold 10) |
+| 3 | Network at the main setting |
+| 4 | Posterior mean number of clusters |
+| 5 | Distributions (prior and posterior) of the number of clusters |
+| 6 | Cluster allocations of individual symptoms |
+| 7 | Co-clustering probabilities of the 9 grid models |
+| 8 | Posterior mean number of blocks vs clusters |
+| 9 | Mean number of empty blocks (blocks minus clusters) |
 | B1 | Distributions of the number of blocks and clusters per Beta setting |
 | B2 | Cluster allocations of individual symptoms per Beta setting |
 | B3 | Co-clustering probabilities per Beta setting |
-| A1 | Convergence |
+| A1 | Convergence (largest R-hat per model) |
 | A2 | Posterior mode (number of clusters) |
-| A3a, A3b | Bayes factors for blocks vs clusters: lines and heatmap |
+| A3a | Bayes factors (more than one vs one, 3 vs 4) for blocks and clusters |
+| A3b | Bayes factors (more than one vs one) for blocks and clusters as a heatmap |
 | A4 | ARI between the grid models |
 | A5 | ARI with Hoorelbeke et al. (2021) |
 | A6 | Distributions (prior and posterior) of the number of blocks vs clusters |

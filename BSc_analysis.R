@@ -62,8 +62,8 @@ fit_gridcell <- function(data, lambda, eps, beta) {
                                         beta_between = b$beta_between,
                                         dirichlet_alpha = eps,
                                         lambda = lambda),
-                 iter = 2500,
-                 warmup = 500,
+                 iter = 25000,
+                 warmup = 5000,
                  chains = 4,
                  save = TRUE,
                  seed = 208,
@@ -198,7 +198,7 @@ main_model  <- paste0("l", main_lambda, "_e", main_eps, "_", default_beta)
 ## 2.3 sensitivity analysis: lambda x epsilon (9 models) -----------------------
 
 grid <- expand.grid(
-  lambda  = c(2, 3, 4),
+  lambda  = c(1, 2, 3, 4),
   epsilon = c(0.33, 1, 3)
 )
 grid$beta  <- default_beta
@@ -226,8 +226,24 @@ settings$beta <- factor(settings$beta, levels = names(beta_priors))
 
 ## 2.6 clusters found by Hoorelbeke -------------------------------------------
 
-ref_hoorelbeke <- c(1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 1, 1) # check these!!!
+ref_hoorelbeke <- c(1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 1, 1)
 
+## 2.7 descriptives -----------------------------------------------------------
+
+dat_df     <- as.data.frame(dat)
+categories <- sort(unique(unlist(dat_df)))
+
+descriptives <- data.frame(
+  symptom   = symptoms,
+  mean      = sapply(dat_df, mean, na.rm = TRUE),
+  sd        = sapply(dat_df, sd, na.rm = TRUE),
+  n_missing = sapply(dat_df, function(x) sum(is.na(x))),
+  t(sapply(dat_df, function(x) table(factor(x, levels = categories)))), # n per category
+  check.names = FALSE
+)
+
+cat("N total:", nrow(dat_df), "| N complete cases:", sum(complete.cases(dat_df)), "\n")
+save_csv(descriptives, output_dir, "Descriptives.csv")
 
 # 3. FIT MODELS ================================================================
 
@@ -338,6 +354,10 @@ main_alloc <- data.frame(symptom    = symptoms,
 print(main_alloc)
 save_csv(main_alloc, output_dir, "Main_allocations.csv")
 
+### edge-level results: inclusion probabilities, inclusion BFs, estimates
+main_edges <- summary(fits[[main_model]])$parameters
+save_csv(main_edges, output_dir, "Main_edges.csv")
+
 # 6. OUTPUT: SENSITIVITY ANALYSIS ==============================================
 
 ## 6.1 save overall results: all models, blocks vs clusters --------------------
@@ -446,8 +466,9 @@ max_number <- 10 # largest number on the x-axis; increase if bars are missing
 dist_plot  <- dist_all[dist_all$number <= max_number, ]
 dist_grid  <- dist_plot[dist_plot$model %in% grid$model, ]
 
+## 7.1 MAIN SETTING ------------------------------------------------------------
 
-## fig0: main setting, co-clustering probabilities
+## fig1: main setting, co-clustering probabilities
 ### symptoms are sorted by cluster
 
 main_cocl <- coclust[[main_model]]
@@ -463,15 +484,25 @@ pheatmap(
   na_col          = "grey90",
   display_numbers = TRUE,
   number_color    = "black",
-  filename        = file.path(fig_dir, "fig0_main_coclustering.pdf"),
+  filename        = file.path(fig_dir, "fig1_main_coclustering.pdf"),
   width = 8, height = 7.5
 )
 
+## fig2 and fig3: main setting, edge evidence and network (easybgm plots)
+
+pdf(file.path(fig_dir, "fig2_main_edgeevidence.pdf"), width = 7, height = 7)
+plot_edgeevidence(fits[[main_model]], evidence_thresh = 10)
+dev.off()
+
+pdf(file.path(fig_dir, "fig3_main_network.pdf"), width = 7, height = 7)
+plot_network(fits[[main_model]])
+dev.off()
+
 ## 7.1 MAIN: sensitivity of the number of clusters -----------------------------
 
-## fig1: posterior mean number of clusters
+## fig4: posterior mean number of clusters
 
-fig1 <- ggplot(res_clusters, aes(x = lambda, colour = epsilon, group = epsilon)) +
+fig4 <- ggplot(res_clusters, aes(x = lambda, colour = epsilon, group = epsilon)) +
   geom_line(aes(y = prior_mean), linetype = "dashed", linewidth = 0.5) +
   geom_line(aes(y = post_mean), linewidth = 0.8) +
   geom_point(aes(y = post_mean, shape = epsilon), size = 2.5) +
@@ -481,11 +512,11 @@ fig1 <- ggplot(res_clusters, aes(x = lambda, colour = epsilon, group = epsilon))
        colour = expression(epsilon), shape = expression(epsilon),
        caption = "Solid lines: posterior mean. Dashed lines: prior mean.")
 
-save_fig(fig1, fig_dir, "fig1_clusters_mean", width = 6, height = 4.5)
+save_fig(fig1, fig_dir, "fig4_clusters_mean", width = 6, height = 4.5)
 
-## fig2: posterior distribution of the number of clusters
+## fig5: posterior distribution of the number of clusters
 
-fig2 <- ggplot(dist_grid[dist_grid$quantity == "Clusters", ], aes(x = number)) +
+fig5 <- ggplot(dist_grid[dist_grid$quantity == "Clusters", ], aes(x = number)) +
   geom_col(aes(y = posterior), fill = magenta, width = 0.7) +
   geom_line(aes(y = prior), linetype = "dashed", colour = "grey40") +
   facet_grid(lambda ~ epsilon,
@@ -495,11 +526,11 @@ fig2 <- ggplot(dist_grid[dist_grid$quantity == "Clusters", ], aes(x = number)) +
   labs(x = "Number of clusters", y = "Probability",
        caption = "Bars: posterior. Dashed lines: prior.")
 
-save_fig(fig2, fig_dir, "fig2_clusters_distribution", width = 8, height = 6.5)
+save_fig(fig5, fig_dir, "fig5_clusters_distribution", width = 8, height = 6.5)
 
 ## 7.2 MAIN: sensitivity of the symptom groupings ------------------------------
 
-## fig3: cluster allocation of individual symptoms across models
+## fig6: cluster allocation of individual symptoms across models
 
 alloc_long <- data.frame(symptom = rep(symptoms, times = nrow(grid)),
                          model   = rep(grid$model, each = length(symptoms)),
@@ -507,7 +538,7 @@ alloc_long <- data.frame(symptom = rep(symptoms, times = nrow(grid)),
 alloc_long <- merge(alloc_long, grid, by = "model")
 alloc_long$symptom <- factor(alloc_long$symptom, levels = rev(symptoms)) # questionnaire order
 
-fig3 <- ggplot(alloc_long, aes(x = factor(epsilon), y = symptom, fill = cluster)) +
+fig6 <- ggplot(alloc_long, aes(x = factor(epsilon), y = symptom, fill = cluster)) +
   geom_tile(colour = "white", linewidth = 0.6) +
   geom_text(aes(label = cluster), size = 3) +
   facet_grid(~ lambda, labeller = label_bquote(cols = lambda == .(lambda))) +
@@ -515,13 +546,13 @@ fig3 <- ggplot(alloc_long, aes(x = factor(epsilon), y = symptom, fill = cluster)
   labs(x = expression(epsilon), y = NULL, fill = "Cluster",
        caption = "Cluster numbers are arbitrary: compare which symptoms share a colour within a column.")
 
-save_fig(fig3, fig_dir, "fig3_allocations", width = 8, height = 6)
+save_fig(fig6, fig_dir, "fig6_allocations", width = 8, height = 6)
 
-## fig4: co-clustering probabilities of the 9 models
+## fig7: co-clustering probabilities of the 9 models
 
 cocl_grid <- merge(cocl_to_long(grid$model), grid, by = "model")
 
-fig4 <- ggplot(cocl_grid, aes(x = symptom_2, y = symptom_1, fill = prob)) +
+fig7 <- ggplot(cocl_grid, aes(x = symptom_2, y = symptom_1, fill = prob)) +
   geom_tile() +
   facet_grid(lambda ~ epsilon,
              labeller = label_bquote(rows = lambda == .(lambda),
@@ -532,13 +563,13 @@ fig4 <- ggplot(cocl_grid, aes(x = symptom_2, y = symptom_1, fill = prob)) +
   labs(x = NULL, y = NULL, fill = "Probability of\nsharing a cluster") +
   theme_heat
 
-save_fig(fig4, fig_dir, "fig4_coclustering", width = 10, height = 10.5)
+save_fig(fig7, fig_dir, "fig7_coclustering", width = 10, height = 10.5)
 
 ## 7.3 EXPLORATORY: blocks vs clusters -----------------------------------------
 
-## fig5: posterior mean number of blocks and clusters
+## fig8: posterior mean number of blocks and clusters
 
-fig5 <- ggplot(res_grid, aes(x = lambda, colour = quantity)) +
+fig8<- ggplot(res_grid, aes(x = lambda, colour = quantity)) +
   geom_line(aes(y = prior_mean), linetype = "dashed", linewidth = 0.5) +
   geom_line(aes(y = post_mean), linewidth = 0.8) +
   geom_point(aes(y = post_mean, shape = quantity), size = 2.5) +
@@ -548,9 +579,9 @@ fig5 <- ggplot(res_grid, aes(x = lambda, colour = quantity)) +
   labs(x = expression(lambda), y = "Mean number", colour = NULL, shape = NULL,
        caption = "Solid lines: posterior mean. Dashed lines: prior mean.")
 
-save_fig(fig5, fig_dir, "fig5_blocks_vs_clusters", width = 8, height = 4)
+save_fig(fig8, fig_dir, "fig8_blocks_vs_clusters", width = 8, height = 4)
 
-## fig6: mean number of empty blocks (= mean blocks - mean clusters)
+## fig9: mean number of empty blocks (= mean blocks - mean clusters)
 
 gap_cols <- c("model", "lambda", "epsilon", "prior_mean", "post_mean")
 
@@ -562,7 +593,7 @@ gap_data <- merge(res_grid[res_grid$quantity == "Blocks", gap_cols],
 gap_data$prior_gap <- gap_data$prior_mean_blocks - gap_data$prior_mean_clusters
 gap_data$post_gap  <- gap_data$post_mean_blocks - gap_data$post_mean_clusters
 
-fig6 <- ggplot(gap_data, aes(x = lambda, colour = epsilon, group = epsilon)) +
+fig9 <- ggplot(gap_data, aes(x = lambda, colour = epsilon, group = epsilon)) +
   geom_line(aes(y = prior_gap), linetype = "dashed", linewidth = 0.5) +
   geom_line(aes(y = post_gap), linewidth = 0.8) +
   geom_point(aes(y = post_gap, shape = epsilon), size = 2.5) +
@@ -572,7 +603,7 @@ fig6 <- ggplot(gap_data, aes(x = lambda, colour = epsilon, group = epsilon)) +
        colour = expression(epsilon), shape = expression(epsilon),
        caption = "Solid lines: posterior. Dashed lines: prior.")
 
-save_fig(fig6, fig_dir, "fig6_empty_blocks", width = 6, height = 4.5)
+save_fig(fig9, fig_dir, "fig9_empty_blocks", width = 6, height = 4.5)
 
 ## 7.4 BETA CHECK at the main setting ------------------------------------------
 ### lambda = 2, epsilon = 1; Uniform vs Weak (default) vs Strong
