@@ -1,0 +1,10 @@
+# data and fitted models
+data/real_data.RDS
+fits/
+fits_real/
+
+# R / RStudio clutter
+.Rhistory
+.RData
+.Rproj.user
+.Ruserdata
